@@ -41,7 +41,7 @@ async fn resolve_nested_path(
         match command {
             Command::Nested { children, .. } => {
                 command = children
-                    .get(*segment)
+                    .get(&crate::validation::normalize_alias(segment))
                     .ok_or_else(|| AppError::NotFound(format!("Unknown child: '{}'", segment)))?
                     .clone();
             }

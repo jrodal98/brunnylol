@@ -34,6 +34,12 @@ pub async fn setup_test_db() -> SqlitePool {
         .await
         .expect("Failed to run migration 003");
 
+    let lowercase_aliases = include_str!("../../migrations/004_lowercase_aliases.sql");
+    sqlx::query(lowercase_aliases)
+        .execute(&pool)
+        .await
+        .expect("Failed to run migration 004");
+
     pool
 }
 
