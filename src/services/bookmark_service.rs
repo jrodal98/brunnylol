@@ -67,7 +67,7 @@ impl BookmarkService {
         for (bookmark, nested) in bookmarks_with_nested {
             match db::bookmarks::bookmark_to_command(&bookmark, nested) {
                 Ok(command) => {
-                    commands.insert(bookmark.alias.clone(), command);
+                    commands.insert(crate::validation::normalize_alias(&bookmark.alias), command);
                 }
                 Err(e) => {
                     eprintln!(

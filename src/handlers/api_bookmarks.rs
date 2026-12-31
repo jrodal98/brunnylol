@@ -262,6 +262,7 @@ pub async fn get_bookmark(
     State(state): State<Arc<AppState>>,
     Path(alias): Path<String>,
 ) -> Response {
+    let alias = validation::normalize_alias(&alias);
     let all = match load_personal(&state, user.id).await {
         Ok(v) => v,
         Err(r) => return r.into_response(),
@@ -285,7 +286,8 @@ pub async fn create_bookmark(
     Json(input): Json<BookmarkInput>,
 ) -> Response {
     let alias = match &input.alias {
-        Some(a) if !a.is_empty() && a.len() <= 50 => a.clone(),
+        // Aliases are case-insensitive; store the canonical form.
+        Some(a) if !a.is_empty() && a.len() <= 50 => validation::normalize_alias(a),
         _ => return bad_request("alias is required (1-50 characters)").into_response(),
     };
     let (url, description, bookmark_type) = match validate_input(&input) {
@@ -357,6 +359,7 @@ pub async fn update_bookmark(
     Path(alias): Path<String>,
     Json(input): Json<BookmarkInput>,
 ) -> Response {
+    let alias = validation::normalize_alias(&alias);
     let all = match load_personal(&state, user.id).await {
         Ok(v) => v,
         Err(r) => return r.into_response(),
@@ -411,6 +414,7 @@ pub async fn delete_bookmark(
     State(state): State<Arc<AppState>>,
     Path(alias): Path<String>,
 ) -> Response {
+    let alias = validation::normalize_alias(&alias);
     let all = match load_personal(&state, user.id).await {
         Ok(v) => v,
         Err(r) => return r.into_response(),

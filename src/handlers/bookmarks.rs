@@ -671,7 +671,7 @@ pub async fn toggle_global_bookmark(
 
     // Get description from command map
     let bookmark_map = state.alias_to_bookmark_map.read().await;
-    let bookmark = bookmark_map.get(&form.builtin_alias);
+    let bookmark = bookmark_map.get(&crate::validation::normalize_alias(&form.builtin_alias));
     let description = bookmark
         .map(|cmd| cmd.description())
         .unwrap_or("Built-in bookmark");
@@ -1046,7 +1046,7 @@ pub async fn fork_global_bookmark(
 
     let global_bookmark = global_bookmarks
         .iter()
-        .find(|b| b.alias == form.alias)
+        .find(|b| b.alias == crate::validation::normalize_alias(&form.alias))
         .ok_or(AppError::NotFound(format!(
             "Global bookmark '{}' not found",
             form.alias

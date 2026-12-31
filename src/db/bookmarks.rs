@@ -77,7 +77,10 @@ pub fn bookmark_to_command(bookmark: &Bookmark, nested: Vec<NestedBookmark>) -> 
                         metadata: None,
                     }
                 };
-                nested_commands.insert(nested_bm.alias.clone(), nested_cmd);
+                nested_commands.insert(
+                    crate::validation::normalize_alias(&nested_bm.alias),
+                    nested_cmd,
+                );
             }
             Ok(Command::Nested {
                 base_url: bookmark.url.clone(),
@@ -111,7 +114,7 @@ pub async fn record_bookmark_use(pool: &SqlitePool, user_id: i64, alias: &str) -
              last_used_at = CURRENT_TIMESTAMP",
     )
     .bind(user_id)
-    .bind(alias)
+    .bind(crate::validation::normalize_alias(alias))
     .execute(pool)
     .await?;
     Ok(())
@@ -128,7 +131,7 @@ pub async fn record_global_bookmark_use(pool: &SqlitePool, alias: &str) -> Resul
              use_count = use_count + 1,
              last_used_at = CURRENT_TIMESTAMP",
     )
-    .bind(alias)
+    .bind(crate::validation::normalize_alias(alias))
     .execute(pool)
     .await?;
     Ok(())
@@ -155,7 +158,10 @@ pub async fn get_global_usage_by_alias(
         let alias: String = row.get("alias");
         let use_count: i64 = row.get("use_count");
         let last_used_at: Option<String> = row.get("last_used_at");
-        map.insert(alias, (use_count, last_used_at));
+        map.insert(
+            crate::validation::normalize_alias(&alias),
+            (use_count, last_used_at),
+        );
     }
     Ok(map)
 }
@@ -201,7 +207,7 @@ pub async fn load_user_bookmarks(
     for (bookmark, nested) in bookmarks_with_nested {
         match bookmark_to_command(&bookmark, nested) {
             Ok(command) => {
-                commands.insert(bookmark.alias.clone(), command);
+                commands.insert(crate::validation::normalize_alias(&bookmark.alias), command);
             }
             Err(e) => {
                 eprintln!(

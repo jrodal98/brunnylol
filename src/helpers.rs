@@ -10,6 +10,9 @@ pub async fn load_bookmark_for_alias(
     user: Option<&db::User>,
     state: &Arc<AppState>,
 ) -> Option<Command> {
+    // Aliases are case-insensitive; look up the canonical form.
+    let normalized = validation::normalize_alias(alias);
+    let alias = normalized.as_str();
     if let Some(user) = user {
         // Check user's personal bookmarks first
         if let Ok(user_bookmarks) =

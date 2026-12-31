@@ -48,6 +48,12 @@ pub async fn init_db(db_path: &str) -> Result<SqlitePool> {
         .await
         .context("Failed to run feature migrations")?;
 
+    let lowercase_aliases_sql = include_str!("../../migrations/004_lowercase_aliases.sql");
+    sqlx::query(lowercase_aliases_sql)
+        .execute(&pool)
+        .await
+        .context("Failed to run lowercase-alias migration")?;
+
     Ok(pool)
 }
 
@@ -369,12 +375,12 @@ pub async fn upsert_override(
          DO UPDATE SET is_disabled = ?, custom_alias = ?, additional_aliases = ?, updated_at = CURRENT_TIMESTAMP"
     )
     .bind(user_id)
-    .bind(builtin_alias)
+    .bind(crate::validation::normalize_alias(builtin_alias))
     .bind(is_disabled)
-    .bind(custom_alias)
+    .bind(custom_alias.map(crate::validation::normalize_alias))
     .bind(additional_aliases)
     .bind(is_disabled)
-    .bind(custom_alias)
+    .bind(custom_alias.map(crate::validation::normalize_alias))
     .bind(additional_aliases)
     .execute(pool)
     .await?;
@@ -386,7 +392,7 @@ pub async fn upsert_override(
 pub async fn delete_override(pool: &SqlitePool, user_id: i64, builtin_alias: &str) -> Result<()> {
     sqlx::query("DELETE FROM user_bookmark_overrides WHERE user_id = ? AND builtin_alias = ?")
         .bind(user_id)
-        .bind(builtin_alias)
+        .bind(crate::validation::normalize_alias(builtin_alias))
         .execute(pool)
         .await?;
 
@@ -404,7 +410,7 @@ pub async fn get_disabled_global_aliases(
         .unwrap_or_default()
         .iter()
         .filter(|(_, is_disabled, _, _)| *is_disabled)
-        .map(|(alias, _, _, _)| alias.clone())
+        .map(|(alias, _, _, _)| crate::validation::normalize_alias(alias))
         .collect()
 }
 
@@ -415,7 +421,7 @@ pub async fn update_user_default_alias(
     default_alias: Option<&str>,
 ) -> Result<()> {
     sqlx::query("UPDATE users SET default_alias = ? WHERE id = ?")
-        .bind(default_alias)
+        .bind(default_alias.map(crate::validation::normalize_alias))
         .bind(user_id)
         .execute(pool)
         .await?;
@@ -452,7 +458,7 @@ pub async fn create_bookmark(pool: &SqlitePool, new: NewBookmark<'_>) -> Result<
     )
     .bind(new.scope.to_db_string())
     .bind(new.scope.user_id())
-    .bind(new.alias)
+    .bind(crate::validation::normalize_alias(new.alias))
     .bind(new.bookmark_type)
     .bind(new.url)
     .bind(new.description)
@@ -521,7 +527,7 @@ pub async fn update_bookmark(
          SET alias = ?, url = ?, description = ?, command_template = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND scope = ? AND (user_id = ? OR user_id IS NULL)"
     )
-    .bind(alias)
+    .bind(crate::validation::normalize_alias(alias))
     .bind(url)
     .bind(description)
     .bind(command_template)
@@ -587,7 +593,7 @@ pub async fn create_nested_bookmark(
          VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(parent_bookmark_id)
-    .bind(alias)
+    .bind(crate::validation::normalize_alias(alias))
     .bind(url)
     .bind(description)
     .bind(command_template)

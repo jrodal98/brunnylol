@@ -4,6 +4,17 @@
 use crate::error::AppError;
 use url::Url;
 
+/// Canonical form of a bookmark alias. Aliases are case-insensitive —
+/// `dd`, `dD`, `Dd`, and `DD` are the same alias — so every alias is
+/// stored and looked up in lowercase. The fold is ASCII-only, matching
+/// SQLite's `LOWER()`/`COLLATE NOCASE` (already used for usernames).
+/// Apply this wherever an alias enters the system (create, update,
+/// import, API path parameters) and wherever a typed alias token is
+/// extracted from a query. Arguments after the alias are never folded.
+pub fn normalize_alias(alias: &str) -> String {
+    alias.to_ascii_lowercase()
+}
+
 /// Check if an IPv4 address is private or reserved
 fn is_private_ipv4(octets: [u8; 4]) -> Option<&'static str> {
     // Localhost and loopback (127.0.0.0/8)

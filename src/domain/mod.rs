@@ -105,7 +105,9 @@ impl Command {
                     return base_url.clone();
                 }
                 let parts: Vec<&str> = query.splitn(2, ' ').collect();
-                if let Some(child) = children.get(parts[0]) {
+                // Subcommand aliases fold like root aliases; the rest
+                // of the query is passed to the child untouched.
+                if let Some(child) = children.get(&crate::validation::normalize_alias(parts[0])) {
                     child.get_redirect_url(parts.get(1).unwrap_or(&""))
                 } else {
                     base_url.clone()

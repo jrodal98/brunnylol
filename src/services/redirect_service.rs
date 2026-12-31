@@ -4,6 +4,7 @@ use crate::{
     db,
     domain::{template::TemplateResolver, Command},
     error::AppError,
+    validation::normalize_alias,
 };
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -162,8 +163,12 @@ impl RedirectService {
             return (vec![], UsageMode::Direct, None);
         }
 
-        // Only check the first part (alias) for suffix
+        // Only check the first part (alias) for suffix. Aliases are
+        // case-insensitive, so the alias token is folded to its
+        // canonical lowercase form; the remaining query (arguments)
+        // is passed through untouched.
         let (alias, mode) = Self::parse_alias_and_mode(parts[0]);
+        let alias = normalize_alias(alias);
 
         if !matches!(mode, UsageMode::Direct) {
             // Suffix found on alias - return cleaned alias and remaining parts as query
@@ -172,7 +177,7 @@ impl RedirectService {
             } else {
                 None
             };
-            return (vec![alias.to_string()], mode, remaining);
+            return (vec![alias], mode, remaining);
         }
 
         // No suffix on alias - treat first part as alias, rest as query
@@ -181,7 +186,7 @@ impl RedirectService {
         } else {
             None
         };
-        (vec![alias.to_string()], UsageMode::Direct, remaining)
+        (vec![alias], UsageMode::Direct, remaining)
     }
 
     /// Recursively resolve nested command path
@@ -322,7 +327,7 @@ impl RedirectService {
                         let (subcommand, sub_mode) = Self::parse_alias_and_mode(parts[0]);
                         if !matches!(sub_mode, UsageMode::Direct) {
                             // Found suffix on subcommand
-                            path.push(subcommand.to_string());
+                            path.push(normalize_alias(subcommand));
                             usage_mode = sub_mode;
                             remaining_query = if parts.len() > 1 {
                                 Some(parts[1..].join(" "))
@@ -457,7 +462,8 @@ impl RedirectService {
             None => {
                 // Try default alias
                 let user_default = user.and_then(|u| u.default_alias.as_deref());
-                let default = default_alias.or(user_default).unwrap_or("");
+                let default = normalize_alias(default_alias.or(user_default).unwrap_or(""));
+                let default = default.as_str();
 
                 if default.is_empty() {
                     return Err(AppError::NotFound(format!(
